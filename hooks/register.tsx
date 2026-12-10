@@ -8,49 +8,49 @@ const phase = atom({ plugin: 'handoff-band', key: 'phase' } as const, 'idle')
 const isBusy = atom({ plugin: 'handoff-band', key: 'isBusy' } as const, false)
 const ctx = atom({ plugin: 'handoff-band', key: 'ctx' } as const, null)
 
-// 인계 메모 위치(세션 작업 폴더 기준). 다른 곳에 두려면 이 값을 고친다 — README '고쳐 쓸 곳'
-const MEMO = '작업로그/세션인계.md'
+// Handoff note location, relative to the session's working folder. Change it here to keep notes elsewhere (README: Customizing)
+const MEMO = 'worklog/session-handoff.md'
 const NONCE_KEY = 'handoff-band.nonce'
 const RESUME_KEY = 'handoff-band.resume'
 
-// 막대 기준(%): CAUTION 이상이면 '단계 끝나면 인계', URGENT 이상이면 '지금 인계 권장'
+// Bar thresholds (%): at CAUTION or above, hand off when the current step ends; at URGENT or above, hand off now
 const CAUTION = 50
 const URGENT = 70
 const BAR_CELLS = 30
-// 첫 줄이 좁은 띠에서 잘리지 않게(0.2.2): 막대는 자리만큼 줄고, 띠가 NARROW칸보다 좁으면 버튼을 다음 줄로 내린다
+// Keep the first row from being cut off in a narrow band (0.2.2): the bar shrinks to fit, and below NARROW cells the button moves to the next row
 const MIN_BAR_CELLS = 8
-const ROW1_TEXT_CELLS = 34 // 인계 시점 · % · 170k / 1.0M · 여유 와 사이 칸(터미널)
-const ACTION_CELLS = 20 // 인계 후 클리어 버튼과 앞 칸(터미널)
+const ROW1_TEXT_CELLS = 34 // Context · % · 170k / 1.0M · verdict, plus gaps (terminal)
+const ACTION_CELLS = 20 // Handoff & clear button and the gap before it (terminal)
 const NARROW_TERM = ROW1_TEXT_CELLS + MIN_BAR_CELLS + ACTION_CELLS
 const NARROW_GUI = 52
-const TIGHT = ROW1_TEXT_CELLS + MIN_BAR_CELLS // 이보다 좁으면 토큰·판정 글이 막대 아래로 내려간다
+const TIGHT = ROW1_TEXT_CELLS + MIN_BAR_CELLS // Narrower than this, the token count and verdict wrap below the bar
 
 const handoffPrompt = (nonce: string) =>
   [
-    '[인계 후 클리어] 이 대화를 곧 /clear 합니다. 대화에만 있고 파일에 없는 내용이 하나도 사라지지 않게 인계 메모를 남기세요.',
+    '[Handoff & clear] This conversation is about to be cleared with /clear. Write a handoff note so that nothing that exists only in this conversation, and not in any file, is lost.',
     '',
-    `- 위치: ${MEMO} 맨 위에 오늘 날짜·시각을 제목으로 새 메모를 추가합니다. 이전 메모는 지우지 않습니다. 폴더나 파일이 없으면 만듭니다.`,
-    '- 항목(해당 없으면 "없음"으로 적음):',
-    '  1. 작품·사용 스킬·현재 단계(회차·장·단락 범위)',
-    '  2. 끝난 것(산출 파일 경로 포함)',
-    '  3. 다음 할 일(바로 시작할 첫 단계부터 순서대로)',
-    '  4. 확정된 결정과 그 이유: 아직 파일에 기록되지 않은 것 전부(용어·인명·표기·문체·판정 기준 등)',
-    '  5. 검토했다가 기각한 안과 기각 이유',
-    '  6. 결론 나지 않은 고민·열린 질문, 사용자께 여쭤야 할 것',
-    '  7. 사용자의 지시·선호(말투, 진행 방식, 모델·강도 지정 등)',
-    '  8. 진행 중이던 변경: 반쯤 고친 파일, 반영 대기 목록',
-    '  9. 참고 파일(경로·단락 번호)과 다음 대화가 먼저 다시 읽어야 할 것',
-    '- 다 쓴 뒤 이 대화를 처음부터 다시 훑어, 위 항목에서 빠진 결정·고민·지시가 없는지 점검하고 찾으면 보충합니다.',
-    `- 점검까지 끝나면 메모 맨 끝에 다음 한 줄을 그대로 넣습니다: <!-- 인계완료 ${nonce} -->`,
-    '- 인계할 내용이 거의 없어도 그 사실을 적고 같은 줄을 넣습니다.',
-    "- 답변은 '인계 메모 작성 완료' 한 줄로 끝냅니다.",
+    `- Location: add a new note at the top of ${MEMO}, titled with today's date and time. Do not delete earlier notes. Create the folder or file if it does not exist.`,
+    '- Sections (write "None" where nothing applies):',
+    '  1. The task, the skills in use, and the current stage (range of files, chapters or sections)',
+    '  2. What is done (including paths of output files)',
+    '  3. What to do next, in order, starting with the first step to take',
+    '  4. Decisions made and why: everything not yet recorded in a file (terms, names, spelling, style, criteria and so on)',
+    '  5. Options considered and rejected, and why',
+    '  6. Unresolved concerns, open questions, and anything to ask the user',
+    "  7. The user's instructions and preferences (tone, way of working, chosen model or effort and so on)",
+    '  8. Changes in progress: half-edited files, pending lists',
+    '  9. Reference files (paths, paragraph numbers) and what the next conversation should reread first',
+    '- When done, skim this conversation again from the start, check that no decision, concern or instruction is missing from the sections above, and add any you find.',
+    `- After that check, put this exact line at the very end of the note: <!-- handoff-done ${nonce} -->`,
+    '- Even if there is little to hand off, say so and add the same line.',
+    "- End your reply with one line: 'Handoff note written.'",
   ].join('\n')
 
 const fmtTokens = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${n}`
 
 const fmt = (s: Spend | null) =>
-  s === null ? '기록 없음' : s.cost !== null ? `$${s.cost.toFixed(2)} (${fmtTokens(s.tokens)})` : fmtTokens(s.tokens)
+  s === null ? 'no records' : s.cost !== null ? `$${s.cost.toFixed(2)} (${fmtTokens(s.tokens)})` : fmtTokens(s.tokens)
 
 type UsageReading = {
   context: { tokens?: number; window: number; percent?: number }
@@ -66,13 +66,13 @@ const toCtx = (u: UsageReading): Ctx => ({
 })
 
 const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly' }
-// 서비스 줄에서 늘 같은 순서·같은 자리에 그리는 한도(세로 열을 맞춘다)
+// Limits always drawn in the same order and position on each service row (keeps the columns aligned)
 const SLOT_KINDS = ['five_hour', 'seven_day']
 
 let refreshing = false
 let lastRefresh = 0
-let starting = false // '인계 후 클리어'를 겹쳐 누르면 한 번만 시작한다
-// 사용량 스크립트를 돌릴 Python. 처음 성공한 이름을 기억한다(python이 없고 python3만 있는 환경 대비)
+let starting = false // repeated presses of Handoff & clear start it only once
+// Python used to run the usage script. Remembers the first name that works (for systems with python3 but no python)
 const PYTHONS = ['python', 'python3', 'py']
 let python: string | null = null
 
@@ -86,7 +86,7 @@ async function refresh($: EngineInterface) {
       try {
         out = await $.process.run([exe, '-I', `${$.plugin.root}/scripts/cli_usage.py`], { timeoutMs: 60000 })
       } catch {
-        continue // 이 이름의 실행 파일이 없다
+        continue // no executable by this name
       }
       if (out.exitCode !== 0) continue
       const parsed = JSON.parse(out.stdout.trim()) as Omit<CliUsage, 'at'>
@@ -96,7 +96,7 @@ async function refresh($: EngineInterface) {
     }
     lastRefresh = now
   } catch {
-    // 사용량을 못 읽어도 표시줄의 나머지는 그대로 둔다
+    // If usage cannot be read, leave the rest of the band as it is
   } finally {
     refreshing = false
   }
@@ -105,7 +105,7 @@ async function refresh($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
-    // 새 대화는 늘 대기 상태로 시작한다(클리어 뒤 '클리어하는 중'이 남지 않게)
+    // A new conversation always starts idle (so 'Clearing…' does not linger after a clear)
     await update($, phase, () => 'idle' as Phase)
     await update($, isBusy, () => false)
     starting = false
@@ -114,33 +114,33 @@ export const register: Register = on => {
       const u = await $.session.usage()
       await update($, ctx, () => toCtx(u))
     } catch {
-      // 첫 응답 전에는 수치가 없을 수 있다: session.measure가 채운다
+      // Numbers may be missing before the first reply: session.measure fills them in
     }
     $.clock.every(5 * 60 * 1000, () => void refresh($))
     if ((await $.store.get(RESUME_KEY)) === true) {
       try {
-        await $.prompt.fill({ text: `${MEMO}의 맨 위 인계 메모를 읽고 이어서 진행해줘.` })
-        await $.store.set(RESUME_KEY, false) // 채운 뒤에 지운다: 채우기가 실패하면 다음 시작 때 다시 채운다
+        await $.prompt.fill({ text: `Read the handoff note at the top of ${MEMO} and continue from there.` })
+        await $.store.set(RESUME_KEY, false) // cleared only after filling: if filling fails, it is filled again on the next start
       } catch {
-        // 입력창을 못 채웠다
+        // could not fill the prompt
       }
     }
     return result
   })
 
-  // 응답마다 컨텍스트 채움·구독 한도가 바뀌면 막대를 다시 그린다
+  // Redraw the bars when context use or subscription limits change after a reply
   on('session.measure', async ($, e, next) => {
     await update($, ctx, () => toCtx(e))
     return next(e)
   })
 
   on('prompt.submit', async ($, e, next) => {
-    // 표시용 상태를 못 적어도 사용자의 입력 전송은 막지 않는다
+    // Never block the user's submission because display state could not be written
     await update($, isBusy, () => true).catch(() => {})
     try {
       return await next(e)
     } catch (err) {
-      await update($, isBusy, () => false).catch(() => {}) // 제출이 실패하면 '작업 중'에 묶이지 않게
+      await update($, isBusy, () => false).catch(() => {}) // do not get stuck on 'Working' if the submission fails
       throw err
     }
   })
@@ -158,32 +158,32 @@ export const register: Register = on => {
     let done = false
     try {
       const text = await $.fs.read(`${await $.session.cwd()}/${MEMO}`)
-      done = nonce !== undefined && text.includes(`<!-- 인계완료 ${nonce} -->`) // 주석 한 줄 전체로 확인(앞부분만 같은 번호는 아님)
+      done = nonce !== undefined && text.includes(`<!-- handoff-done ${nonce} -->`) // match the whole comment, so a number that only shares a prefix does not count
     } catch {
       done = false
     }
 
     if (!done || e.isAborted) {
       await update($, phase, () => 'idle' as Phase)
-      $.ui.toast('인계 메모의 완료 표시를 찾지 못해 클리어하지 않았습니다. 메모를 확인해 주세요.')
+      $.ui.toast('Did not clear: the handoff note has no completion marker. Please check the note.')
       return result
     }
 
     await update($, phase, () => 'clearing' as Phase)
     await $.store.set(RESUME_KEY, true)
-    $.ui.toast('인계 메모를 확인했습니다. 대화를 클리어합니다.')
+    $.ui.toast('Handoff note confirmed. Clearing the conversation.')
     $.clock.after(800, async () => {
-      // 그사이 다른 작업이 시작됐거나 상태가 바뀌었으면 클리어하지 않는다
+      // Do not clear if new work started or the state changed in the meantime
       if ((await read($, phase)) !== 'clearing' || (await read($, isBusy))) {
         await $.store.set(RESUME_KEY, false)
         await update($, phase, () => 'idle' as Phase)
-        $.ui.toast('그사이 새 작업이 시작되어 클리어하지 않았습니다. 인계 메모는 저장되어 있습니다.')
+        $.ui.toast('Did not clear: new work started in the meantime. The handoff note is saved.')
         return
       }
       $.command.run({ command: 'clear' }).catch(async () => {
         await $.store.set(RESUME_KEY, false)
         await update($, phase, () => 'idle' as Phase)
-        $.ui.toast('클리어를 실행하지 못했습니다. 인계 메모는 저장되어 있으니 /clear 를 직접 입력해 주세요.')
+        $.ui.toast('Could not run /clear. The handoff note is saved, so please type /clear yourself.')
       })
     })
     return result
@@ -203,7 +203,7 @@ export const register: Register = on => {
       starting = true
       try {
         if ((await read($, isBusy)) || (await read($, phase)) !== 'idle') {
-          $.ui.toast('작업이 끝난 뒤에 눌러 주세요.')
+          $.ui.toast('Please press this after the current work finishes.')
           return
         }
         const nonce = `${await $.clock.now()}`
@@ -213,16 +213,16 @@ export const register: Register = on => {
           await $.prompt.submit({ text: handoffPrompt(nonce) })
         } catch {
           await update($, phase, () => 'idle' as Phase)
-          $.ui.toast('인계 요청을 보내지 못했습니다. 다시 눌러 주세요.')
+          $.ui.toast('Could not send the handoff request. Please press it again.')
         }
       } finally {
         starting = false
       }
     }
 
-    // 1행: 인계 시점 · 막대 · % · 토큰 · 멘트(막대 바로 뒤에 붙인다) ……… 버튼
-    // 2행부터: 서비스마다 한 줄. 5시간·주간 한도 막대만 보인다(오늘 토큰 수는 0.2.1에서 뺐다 — 한도는 막대가 정본)
-    // 막대는 그림을 그릴 수 있는 화면에서는 얇고 둥근 SVG, 터미널에서는 색 칸
+    // Row 1: Context · bar · % · tokens · verdict (right after the bar) ……… button
+    // Rows 2+: one row per service, showing only 5-hour and weekly limit bars (today's token counts were dropped in 0.2.1; the bars are the source of truth for limits)
+    // Bars are thin rounded SVGs where graphics are available, colored cells in the terminal
     const table = $.ui.resolve(e)
     const Svg = 'Svg' in table ? table.Svg : undefined
     const HEX = { error: '#e5534b', warning: '#e5a50a', normal: '#5a9cf0' } as const
@@ -234,7 +234,7 @@ export const register: Register = on => {
     const mkBar = (value: number, px: number, cells: number, t: Tone, alt: string, fluid = false) => {
       if (Svg !== undefined) {
         const fill = value <= 0 ? 0 : Math.max(6, Math.min(px, (px * value) / 100))
-        // 25%·50%·75% 자리에 막대 안쪽으로만 들어가는 가는 홈(막대가 네 칸으로 나뉘어 보인다)
+        // Thin notches inside the bar at 25%, 50% and 75% (the bar reads as four segments)
         const ticks = [25, 50, 75]
           .map(q => `<rect x="${(px * q) / 100 - 0.75}" y="2" width="1.5" height="6" fill="#000" fill-opacity="0.45"/>`)
           .join('')
@@ -266,7 +266,7 @@ export const register: Register = on => {
     const level = pct === null ? 'none' : pct >= URGENT ? 'urgent' : pct >= CAUTION ? 'caution' : 'ok'
     const ctxTone: Tone = pct === null ? 'normal' : toneOf(pct, CAUTION, URGENT)
     const alertColor = themeOf(ctxTone)
-    // 띠 폭(칸). 값이 없는 화면에서는 지금처럼 한 줄·30칸
+    // Band width in cells. Where it is unknown, use one row and 30 cells
     const cols = typeof e.props.bodyColumns === 'number' && e.props.bodyColumns > 0 ? e.props.bodyColumns : null
     const narrow = cols !== null && cols < (Svg !== undefined ? NARROW_GUI : NARROW_TERM)
     const tight = cols !== null && cols < TIGHT
@@ -274,27 +274,27 @@ export const register: Register = on => {
       cols === null
         ? BAR_CELLS
         : Math.max(MIN_BAR_CELLS, Math.min(BAR_CELLS, cols - ROW1_TEXT_CELLS - (narrow ? 0 : ACTION_CELLS)))
-    const verdict = level === 'urgent' ? '인계' : level === 'caution' ? '중간' : level === 'ok' ? '여유' : ''
+    const verdict = level === 'urgent' ? 'Hand off' : level === 'caution' ? 'Soon' : level === 'ok' ? 'OK' : ''
 
     const action =
       p === 'writing' ? (
-        <Text size="footnote" dimColor>인계 메모 작성·점검 중…</Text>
+        <Text size="footnote" dimColor>Writing and checking handoff note…</Text>
       ) : p === 'clearing' ? (
-        <Text size="footnote" dimColor>클리어하는 중…</Text>
+        <Text size="footnote" dimColor>Clearing…</Text>
       ) : busy ? (
-        <Text size="footnote" dimColor>작업 중</Text>
+        <Text size="footnote" dimColor>Working</Text>
       ) : (
         <Button
           key="handoff"
-          label="인계 후 클리어"
+          label="Handoff & clear"
           variant={level === 'urgent' ? 'primary' : 'secondary'}
           onPress={start}
         >
-          <Text size="footnote">인계 후 클리어</Text>
+          <Text size="footnote">Handoff & clear</Text>
         </Button>
       )
 
-    // 초기화까지 남은 시간: "3h 36m", "3d 17h"
+    // Time until reset: "3h 36m", "3d 17h"
     const now = await $.clock.now()
     const left = (iso: string | null) => {
       if (iso === null) return ''
@@ -309,9 +309,9 @@ export const register: Register = on => {
     const limits = c?.limits ?? []
     const hasSpend = (x: Spend | null | undefined): boolean => x !== null && x !== undefined && x.tokens > 0
 
-    // 서비스 한 줄: [이름] [5-hour 막대 % 남은 시간 · Weekly 막대 % 남은 시간 · 덧붙임]. 보여 줄 것이 없으면 줄을 만들지 않는다
-    // 5-hour·Weekly는 줄마다 같은 자리에 오게 칸을 고정한다: 한쪽 값이 없어도 자리를 비워 두고('–'), % 와 남은 시간 칸은 폭을 맞춘다
-    // 초기화 시각이 지난 한도는 옛 값 대신 0%로 그린다. 폭이 모자라면 묶음째 다음 줄로 내려간다(이름 칸 아래는 비워 둔다)
+    // One service row: [name] [5-hour bar % time left · Weekly bar % time left · extra]. No row when there is nothing to show
+    // 5-hour and Weekly keep fixed positions on every row: a missing value keeps its slot ('–'), and the % and time-left cells have fixed widths
+    // A limit past its reset time is drawn as 0% instead of the old value. When space runs out, a whole group wraps to the next line (leaving the name column blank)
     const serviceRow = (label: string, all: Limit[], tail: string) => {
       if (all.length === 0 && tail === '') return null
       const slots: { kind: string; l: Limit | null }[] =
@@ -367,9 +367,9 @@ export const register: Register = on => {
       )
     }
 
-    // '터미널 오늘'은 오늘 읽은 값일 때만 보인다(갱신이 자정 뒤 계속 실패하면 어제 값이 오늘로 남지 않게)
+    // 'Terminal today' shows only for values read today (so yesterday's value is not shown as today's if refreshes keep failing after midnight)
     const sameDay = u !== null && new Date(u.at).toDateString() === new Date(now).toDateString()
-    const claudeRow = serviceRow('Claude', limits, sameDay && hasSpend(u?.claude) ? `터미널 오늘 ${fmt(u?.claude ?? null)}` : '')
+    const claudeRow = serviceRow('Claude', limits, sameDay && hasSpend(u?.claude) ? `Terminal today ${fmt(u?.claude ?? null)}` : '')
     const gptRow = serviceRow('GPT', u?.codex?.limits ?? [], '')
     const geminiRow = serviceRow('Gemini', u?.gemini?.limits ?? [], '')
     const divider =
@@ -379,7 +379,7 @@ export const register: Register = on => {
             '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="1" viewBox="0 0 3000 1" preserveAspectRatio="none">' +
             '<rect width="3000" height="1" fill="#888" fill-opacity="0.45"/></svg>'
           }
-          alt="구분선"
+          alt="Divider"
           height={1}
         />
       ) : (
@@ -394,9 +394,9 @@ export const register: Register = on => {
           <Box alignItems="center" columnGap="md" rowGap="xs" flexShrink={1} flexWrap={tight ? 'wrap' : 'nowrap'}>
             <Box alignItems="center" columnGap="sm" flexShrink={1}>
               <Box flexShrink={0}>
-                <Text size="footnote">인계 시점</Text>
+                <Text size="footnote">Context</Text>
               </Box>
-              {mkBar(pct ?? 0, 300, barCells, ctxTone, `컨텍스트 ${pct ?? 0}% 사용`, true)}
+              {mkBar(pct ?? 0, 300, barCells, ctxTone, `Context ${pct ?? 0}% used`, true)}
               <Box flexShrink={0}>
                 <Text size="footnote" weight="semibold" tabular color={alertColor}>
                   {pct === null ? '--%' : `${pct}%`}

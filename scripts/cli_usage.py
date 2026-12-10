@@ -1,7 +1,7 @@
-"""오늘(로컬 날짜) 쓴 토큰과 5시간·주간 한도: 터미널 Claude Code, Codex CLI, agy(Gemini). JSON 한 줄로 출력한다.
+"""Tokens used today (local date) and 5-hour and weekly limits for terminal Claude Code, Codex CLI and agy (Gemini). Prints one line of JSON.
 
-읽기만 한다: ~/.claude/projects/**/*.jsonl, ~/.codex/sessions/**/*.jsonl, ~/.gemini/tmp/*/chats/*.json,
-그리고 agy가 있으면 30분에 한 번 `agy --print /usage`. 기록 한 줄이 깨져 있어도 그 줄만 건너뛴다.
+Read-only: ~/.claude/projects/**/*.jsonl, ~/.codex/sessions/**/*.jsonl, ~/.gemini/tmp/*/chats/*.json,
+plus `agy --print /usage` once every 30 minutes if agy is installed. A broken log line is skipped on its own.
 """
 import datetime as dt
 import glob
@@ -18,16 +18,16 @@ import time
 HOME = os.path.expanduser("~")
 TODAY = dt.date.today()
 NOW = time.time()
-SINCE = NOW - 2 * 86400  # 오늘 토큰: 이틀 안에 바뀐 파일만 읽는다
-LIMIT_SINCE = NOW - 8 * 86400  # 한도: 주간 창(7일)이 아직 살아 있을 수 있는 파일까지
+SINCE = NOW - 2 * 86400  # today's tokens: read only files changed in the last two days
+LIMIT_SINCE = NOW - 8 * 86400  # limits: go back as far as a weekly (7-day) window can still be live
 
-# 비용 추정용 API 단가(USD / 100만 토큰: 입력, 출력). 구독 청구액이 아니다. 모르는 모델은 opus 단가로 셈한다.
+# API prices for the cost estimate (USD per million tokens: input, output). Not subscription billing. Unknown models use opus prices.
 PRICES = [("fable", 10.0, 50.0), ("mythos", 10.0, 50.0), ("opus", 5.0, 25.0),
           ("sonnet", 3.0, 15.0), ("haiku", 1.0, 5.0)]
 
 
 def num(x):
-    """유한한 0 이상 숫자만 받는다(불리언·문자열·NaN은 0)."""
+    """Accept only finite numbers of 0 or more (booleans, strings and NaN become 0)."""
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0 else 0
 
 
@@ -67,7 +67,7 @@ def recent(paths, since):
             continue
         if t >= since:
             out.append((t, p))
-    out.sort(reverse=True)  # 새 파일부터
+    out.sort(reverse=True)  # newest first
     return out
 
 
@@ -76,7 +76,7 @@ def lines(path):
         with open(path, encoding="utf-8", errors="replace") as fh:
             yield from fh
     except OSError:
-        return  # 한 파일을 못 열어도 나머지는 읽는다
+        return  # if one file cannot be opened, still read the rest
 
 
 def claude_cli():
@@ -84,7 +84,7 @@ def claude_cli():
     files = glob.glob(os.path.join(HOME, ".claude", "projects", "**", "*.jsonl"), recursive=True)
     for _t, f in recent(files, SINCE):
         for line in lines(f):
-            if '"usage"' not in line or '"cli"' not in line:  # 빠른 거르기. 판정은 해석한 뒤 entrypoint 값으로
+            if '"usage"' not in line or '"cli"' not in line:  # quick filter; the real check uses entrypoint after parsing
                 continue
             try:
                 d = json.loads(line)
@@ -123,7 +123,7 @@ def to_epoch(ts):
 
 
 def codex_limits(rate_limits, event_ts):
-    """Codex token_count 이벤트의 rate_limits를 표시줄 형식으로 바꾼다. 초기화 시각이 지난 값은 버린다."""
+    """Convert rate_limits from a Codex token_count event to the band's format. Drops values past their reset time."""
     out = []
     if not isinstance(rate_limits, dict):
         return out
@@ -152,15 +152,15 @@ def codex_limits(rate_limits, event_ts):
         if reset is not None and reset <= time.time():
             continue
         if reset is None and kind == "seven_day" and event_ts is not None and event_ts < SINCE:
-            continue  # 초기화 시각을 모르는 오래된 값은 쓰지 않는다
+            continue  # do not use old values with an unknown reset time
         iso = dt.datetime.fromtimestamp(reset, dt.timezone.utc).isoformat() if reset else None
         out.append({"kind": kind, "percentUsed": round(max(0.0, min(100.0, used)), 1), "resetsAt": iso})
     return out
 
 
 def usable(rl):
-    """표시할 일반 한도(limit_id가 codex이거나 없음)이고 5시간·주간 가운데 하나라도 값이 있는 rate_limits인가.
-    값 없는 이벤트(예: limit_id premium, primary·secondary가 null)가 가장 늦게 와도 막대를 지우지 않게 한다."""
+    """Is this a general limit to show (limit_id codex or missing) with a value for at least one of 5-hour and weekly?
+    Keeps an empty event (for example limit_id premium with null primary and secondary) from wiping the bars when it arrives last."""
     if not isinstance(rl, dict) or rl.get("limit_id") not in (None, "codex"):
         return False
     return any(isinstance(rl.get(s), dict) and rl[s].get("used_percent") is not None for s in ("primary", "secondary"))
@@ -175,7 +175,7 @@ def codex():
     rollouts = glob.glob(os.path.join(base, "sessions", "**", "*.jsonl"), recursive=True)
     for mtime, f in recent(rollouts, LIMIT_SINCE):
         if mtime < SINCE and latest_limits is not None:
-            break  # 오늘 토큰은 이틀 안의 파일에만 있고, 한도는 이미 찾았다
+            break  # today's tokens are only in files from the last two days, and the limits are already found
         prev_total = None
         for line in lines(f):
             if "token_count" not in line:
@@ -194,7 +194,7 @@ def codex():
             rl = p.get("rate_limits") or info.get("rate_limits")
             if usable(rl) and ets is not None and ets > latest_ts:
                 latest_ts, latest_limits = ets, rl
-            # 이번 이벤트로 늘어난 양 = 세션 누적값의 증가분(같은 누적값이 다시 오면 0). 누적값이 없으면 last를 쓴다
+            # amount added by this event = increase in the session total (0 if the same total repeats). Without a total, use last
             total = obj(info.get("total_token_usage")).get("total_tokens")
             last = num(obj(info.get("last_token_usage")).get("total_tokens"))
             if isinstance(total, (int, float)) and not isinstance(total, bool) and math.isfinite(total):
@@ -208,12 +208,12 @@ def codex():
     return {"tokens": int(tokens), "cost": None, "limits": limits}
 
 
-GEMINI_EVERY = 30 * 60  # agy를 부르는 간격(초). 한 번 띄우는 데 6초쯤 걸리고 한도는 천천히 움직여서 띠의 5분 주기보다 드물게 부른다
+GEMINI_EVERY = 30 * 60  # seconds between agy calls. A call takes about 6 seconds and limits move slowly, so call it less often than the band's 5-minute cycle
 GEMINI_KINDS = {"five hour": "five_hour", "weekly": "seven_day"}
 
 
 def cache_dir():
-    """이 사용자만 쓰는 캐시 폴더(공유 임시 폴더를 쓰지 않는다)."""
+    """Per-user cache folder (never the shared temp folder)."""
     root = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
     d = os.path.join(root, "handoff-band")
     os.makedirs(d, mode=0o700, exist_ok=True)
@@ -221,7 +221,7 @@ def cache_dir():
 
 
 def parse_gemini_usage(text):
-    """agy '/usage' 출력(탭으로 나뉜 줄: 묶음, '… Limit Remaining', 남은 %, 초기화 시각)에서 Gemini 묶음만 [kind, 쓴 %, 초기화 ISO]로."""
+    """From agy '/usage' output (tab-separated lines: group, '… Limit Remaining', % left, reset time), return the Gemini group as [kind, % used, reset ISO]."""
     rows = []
     for line in text.splitlines():
         parts = [x.strip() for x in line.split("\t")]
@@ -246,7 +246,7 @@ def read_agy_usage():
         return []
     work = None
     try:
-        work = tempfile.mkdtemp(prefix="agy-", dir=cache_dir())  # 빈 전용 폴더에서 부른다
+        work = tempfile.mkdtemp(prefix="agy-", dir=cache_dir())  # run from an empty folder of its own
         r = subprocess.run([exe, "--print", "/usage", "--output-format", "text", "--print-timeout", "40s"],
                            cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, timeout=45,
@@ -260,7 +260,7 @@ def read_agy_usage():
 
 
 def gemini_limits():
-    """Gemini 5시간·주간 한도. GEMINI_EVERY 안에는 적어 둔 값을 쓰고, 지났으면 agy를 한 번 부른다. 못 읽으면 빈 목록(줄이 안 보인다)."""
+    """Gemini 5-hour and weekly limits. Within GEMINI_EVERY, use the cached value; after that, call agy once. If unreadable, return an empty list (no row is shown)."""
     try:
         cache = os.path.join(cache_dir(), "gemini-usage.json")
     except OSError:
@@ -276,12 +276,12 @@ def gemini_limits():
             rows = None
     if rows is None:
         rows = read_agy_usage()
-        if cache:  # 못 읽었어도 시각을 적어 둔다: 실패가 이어질 때 5분마다 agy를 띄우지 않게
+        if cache:  # record the time even on failure, so repeated failures do not start agy every 5 minutes
             try:
                 fd, tmp = tempfile.mkstemp(dir=os.path.dirname(cache), suffix=".tmp")
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     json.dump({"at": NOW, "rows": rows}, fh)
-                os.replace(tmp, cache)  # 한 번에 바꿔 끼운다(동시에 돌아도 반쯤 쓴 파일을 읽지 않게)
+                os.replace(tmp, cache)  # swap in atomically (so a parallel run never reads a half-written file)
             except OSError:
                 pass
     out = []
@@ -293,7 +293,7 @@ def gemini_limits():
         if kind not in ("five_hour", "seven_day") or not math.isfinite(used):
             continue
         reset = to_epoch(iso) if iso else None
-        if reset is not None and reset < 86400:  # 1970-01-01 = 아직 시작하지 않은 창
+        if reset is not None and reset < 86400:  # 1970-01-01 means the window has not started yet
             iso = None
         out.append({"kind": kind, "percentUsed": used, "resetsAt": iso if isinstance(iso, str) else None})
     return out
@@ -313,7 +313,7 @@ def gemini():
             for msg in d.get("messages", []) if isinstance(d, dict) and isinstance(d.get("messages"), list) else []:
                 if isinstance(msg, dict) and is_today(msg.get("timestamp")):
                     tokens += num(obj(msg.get("tokens")).get("total"))
-    limits = gemini_limits()  # agy 한도는 ~/.gemini가 없어도 읽는다
+    limits = gemini_limits()  # read agy limits even without ~/.gemini
     if tokens is None and not limits:
         return None
     return {"tokens": int(tokens or 0), "cost": None, "limits": limits}

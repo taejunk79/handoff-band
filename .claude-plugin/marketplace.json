@@ -1,6 +1,6 @@
 {
   "name": "handoff-band",
-  "description": "Claude Code mod by Unwritten: context bar, handoff-and-clear button, 5-hour and weekly limit bars",
+  "description": "Claude Code mod by Unwritten",
   "owner": {
     "name": "Unwritten"
   },
@@ -8,7 +8,7 @@
     {
       "name": "handoff-band",
       "source": "./",
-      "description": "입력창 위 컨텍스트 막대, 인계 후 클리어 버튼, Claude·Codex·Gemini 5시간·주간 한도 막대",
+      "description": "Context bar, Handoff & clear button, and 5-hour and weekly limit bars for Claude, Codex and Gemini",
       "category": "productivity"
     }
   ]

@@ -1,32 +1,32 @@
-# 바뀐 것
+# Changelog
 
-## 0.3.0 — 2026-12-11 (첫 공개판)
+## 0.3.0 — 2026-12-11 (first public release)
 
-공개 전 코드 검토에서 나온 지적을 반영했습니다.
+Addresses the findings of a code review before release. All documentation and on-screen text are now in English, and the handoff note moved to `worklog/session-handoff.md`.
 
-**인계 후 클리어**
-- 인계 요청을 보내지 못하면 '작성 중' 상태에 묶이지 않고 대기로 돌아갑니다.
-- 버튼을 겹쳐 눌러도 한 번만 시작합니다.
-- 클리어 직전에 상태를 다시 확인합니다. 그사이 새 작업이 시작됐으면 클리어하지 않습니다.
-- 완료 표시를 주석 한 줄 전체(`<!-- 인계완료 번호 -->`)로 확인합니다.
-- 새 대화 입력창을 채운 뒤에 이어 하기 표시를 지웁니다(채우기가 실패하면 다음 시작 때 다시 채움).
-- 새 대화는 늘 대기 상태로 시작합니다.
+**Handoff & clear**
+- If the handoff request cannot be sent, the band returns to idle instead of staying stuck in "writing".
+- Pressing the button repeatedly starts the handoff only once.
+- The state is checked again just before clearing. If new work started in the meantime, the conversation is not cleared.
+- The completion marker is matched as the whole comment line (`<!-- handoff-done NUMBER -->`).
+- The resume flag is cleared only after the new conversation's prompt is filled (if filling fails, it is filled again on the next start).
+- A new conversation always starts idle.
 
-**사용량·한도**
-- `python`이 없으면 `python3`, `py` 순으로 찾습니다.
-- 기록 한 줄의 구조가 깨져 있어도 그 줄만 건너뜁니다(전에는 그 서비스의 값 전체가 사라졌습니다).
-- 터미널 Claude 기록은 JSON을 해석한 뒤 `entrypoint` 값으로 가립니다.
-- Codex 토큰은 세션 누적값의 증가분으로 셉니다(같은 누적값이 다시 오면 0). 오늘 값인지 알 수 없는 DB 대체 집계는 뺐습니다.
-- Codex 한도는 최근 8일 안의 기록에서 찾습니다(전에는 이틀 — 며칠 쉬면 아직 유효한 주간 한도가 사라졌습니다).
-- Gemini 한도는 `~/.gemini` 폴더가 없어도 agy가 있으면 읽습니다.
-- Gemini 한도 캐시를 공용 임시 폴더가 아닌 사용자 캐시 폴더에 두고, 한 번에 바꿔 끼웁니다. agy는 호출마다 새로 만든 빈 폴더에서 실행합니다.
-- '터미널 오늘'은 오늘 읽은 값일 때만 보입니다.
+**Usage and limits**
+- If `python` is missing, `python3` and then `py` are tried.
+- A log line with a broken structure is skipped on its own (before, it wiped out that service's values entirely).
+- Terminal Claude records are selected by their `entrypoint` value after parsing the JSON.
+- Codex tokens are counted as increases in the session total (a repeated total counts as 0). The database fallback, which could not tell whether values were from today, was removed.
+- Codex limits are looked up in records from the last 8 days (before, 2 days, so a still-valid weekly limit disappeared after a few days off).
+- Gemini limits are read through agy even when there is no `~/.gemini` folder.
+- The Gemini limit cache now lives in the per-user cache folder, not the shared temp folder, and is replaced atomically. agy runs from a fresh empty folder on every call.
+- "Terminal today" shows only when the value was read today.
 
-**저장소**
-- README, LICENSE(MIT), `.gitignore`, 합성 기록 시험(`tests/test_cli_usage.py`)을 넣었습니다.
+**Repository**
+- Added README, LICENSE (MIT), `.gitignore` and synthetic log tests (`tests/test_cli_usage.py`).
 
 ## 0.2.2 — 2026-11-30
-- 좁은 창에서 첫 줄의 버튼이 잘리지 않게: 막대가 자리만큼 줄고, 띠가 좁으면 버튼이 다음 줄로 내려갑니다.
+- Keeps the button on the first row from being cut off in a narrow window: the bar shrinks to fit, and in a narrow band the button moves to the next row.
 
 ## 0.2.1 — 2026-11-30
-- 서비스 줄에서 오늘 토큰 수를 빼고 5시간·주간 한도 막대만 남겼습니다. 5-hour·Weekly 칸을 줄마다 같은 자리에 맞췄습니다.
+- Removed today's token counts from the service rows, leaving only the 5-hour and weekly limit bars. The 5-hour and Weekly cells now line up on every row.
