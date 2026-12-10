@@ -1,1 +1,15 @@
-{"name":"local-mods","owner":{"name":"local"},"plugins":[{"name":"handoff-band","source":"./"}]}
+{
+  "name": "handoff-band",
+  "description": "Claude Code mod by Unwritten: context bar, handoff-and-clear button, 5-hour and weekly limit bars",
+  "owner": {
+    "name": "Unwritten"
+  },
+  "plugins": [
+    {
+      "name": "handoff-band",
+      "source": "./",
+      "description": "입력창 위 컨텍스트 막대, 인계 후 클리어 버튼, Claude·Codex·Gemini 5시간·주간 한도 막대",
+      "category": "productivity"
+    }
+  ]
+}

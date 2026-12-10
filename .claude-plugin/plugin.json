@@ -2,6 +2,19 @@
   "name": "handoff-band",
   "version": "0.3.0",
   "description": "입력창 위에 컨텍스트 사용률 막대와 '인계 후 클리어' 버튼, Claude·Codex·Gemini의 5시간·주간 한도 막대를 띄운다.",
+  "author": {
+    "name": "Unwritten"
+  },
+  "homepage": "https://github.com/taejunk79/handoff-band",
+  "repository": "https://github.com/taejunk79/handoff-band",
   "license": "MIT",
+  "keywords": [
+    "context",
+    "handoff",
+    "usage",
+    "rate-limit",
+    "codex",
+    "gemini"
+  ],
   "types": "./types/index.d.ts"
 }

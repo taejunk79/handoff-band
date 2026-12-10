@@ -14,7 +14,7 @@ GPT      5-hour ▇▇░░░ 33% 1h 05m   Weekly ░░░░░  5% 6d 19h
 Gemini   5-hour ░░░░░  0%          Weekly ▇▇░░░ 29% 1d 23h
 ```
 
-화면 문구는 한국어입니다.
+화면 문구는 한국어입니다(한도 이름 5-hour·Weekly만 영어).
 
 ## 필요한 것
 
@@ -29,19 +29,22 @@ Windows 11에서 만들고 써 왔습니다. macOS·Linux는 코드에서 경로
 
 ## 설치
 
-터미널 세션의 입력창에서:
+Claude Code 입력창에서:
 
 ```
-/plugin install handoff-band --marketplace taejunk79/handoff-band
+/plugin marketplace add taejunk79/handoff-band
+/plugin install handoff-band@handoff-band
 ```
 
-셸에서:
+셸에서는 한 줄로:
 
 ```
 claude plugin install handoff-band --marketplace taejunk79/handoff-band
 ```
 
-`y`로 마켓플레이스 추가를 받아들이고 범위를 고릅니다. 데스크톱 앱에서는 입력창 옆 + → Plugins → Add marketplace에 `taejunk79/handoff-band`를 넣고 Add plugin을 누릅니다.
+마켓플레이스를 추가할지 물으면 `y`로 받아들이고 설치 범위를 고릅니다. 데스크톱 앱에서는 입력창 옆 + → Plugins → Add marketplace에 `taejunk79/handoff-band`를 넣고 Add plugin을 누릅니다. 띠가 바로 나오지 않으면 Claude Code를 다시 시작합니다.
+
+지우려면 `/plugin uninstall handoff-band@handoff-band`.
 
 ## 인계 후 클리어가 하는 일
 
