@@ -53,7 +53,7 @@ Handoff notes record the decisions and instructions from your conversation as th
 
 ## What the numbers mean
 
-- **Handoff %** — the current conversation's context usage, as reported by the app.
+- **Handoff %** — the current conversation's context usage, as reported by the app. Measured against the auto-compaction point when that is below the model's window.
 - **Limits on the Claude row** — your subscription limits, as reported by the app.
 - **"Terminal today $… (N)" on the Claude row** — appears only if you used terminal Claude Code today (records whose `entrypoint` is `cli`). N is **processed tokens**: input, output, cache reads and cache writes added together. The amount is an **estimated API cost** from the price table in `scripts/cli_usage.py`, not your subscription bill. Models missing from the table are priced as opus.
 - **GPT row** — the most recent limit values Codex CLI wrote to its session logs. They do not update while you are not using Codex.
@@ -84,7 +84,7 @@ There is no settings screen. To change values, edit the files.
 |---|---|
 | Handoff note path | `MEMO` in `hooks/register.tsx` |
 | Sections of the handoff note | `handoffPrompt` in `hooks/register.tsx` |
-| Context bar thresholds (50, 70%) | `CAUTION`, `URGENT` in `hooks/register.tsx` |
+| Handoff bar thresholds (50, 70%) | `CAUTION`, `URGENT` in `hooks/register.tsx` |
 | Limit bar color thresholds (60, 85%) | `toneOf(used ?? 0, 60, 85)` in `hooks/register.tsx` |
 | Price table for cost estimates | `PRICES` in `scripts/cli_usage.py` |
 | agy query interval (30 minutes) | `GEMINI_EVERY` in `scripts/cli_usage.py` |

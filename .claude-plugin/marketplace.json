@@ -8,7 +8,7 @@
     {
       "name": "handoff-band",
       "source": "./",
-      "description": "Context bar, Handoff & clear button, and 5-hour and weekly limit bars for Claude, Codex and Gemini",
+      "description": "Handoff bar, Handoff & clear button, and 5-hour and weekly limit bars for Claude, Codex and Gemini",
       "category": "productivity"
     }
   ]
