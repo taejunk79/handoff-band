@@ -19,7 +19,7 @@ const URGENT = 70
 const BAR_CELLS = 30
 // Keep the first row from being cut off in a narrow band (0.2.2): the bar shrinks to fit, and below NARROW cells the button moves to the next row
 const MIN_BAR_CELLS = 8
-const ROW1_TEXT_CELLS = 34 // Context · % · 170k / 1.0M · verdict, plus gaps (terminal)
+const ROW1_TEXT_CELLS = 34 // Handoff · % · 170k / 1.0M · verdict, plus gaps (terminal)
 const ACTION_CELLS = 20 // Handoff & clear button and the gap before it (terminal)
 const NARROW_TERM = ROW1_TEXT_CELLS + MIN_BAR_CELLS + ACTION_CELLS
 const NARROW_GUI = 52
@@ -220,7 +220,7 @@ export const register: Register = on => {
       }
     }
 
-    // Row 1: Context · bar · % · tokens · verdict (right after the bar) ……… button
+    // Row 1: Handoff · bar · % · tokens · verdict (right after the bar) ……… button
     // Rows 2+: one row per service, showing only 5-hour and weekly limit bars (today's token counts were dropped in 0.2.1; the bars are the source of truth for limits)
     // Bars are thin rounded SVGs where graphics are available, colored cells in the terminal
     const table = $.ui.resolve(e)
@@ -394,7 +394,7 @@ export const register: Register = on => {
           <Box alignItems="center" columnGap="md" rowGap="xs" flexShrink={1} flexWrap={tight ? 'wrap' : 'nowrap'}>
             <Box alignItems="center" columnGap="sm" flexShrink={1}>
               <Box flexShrink={0}>
-                <Text size="footnote">Context</Text>
+                <Text size="footnote">Handoff</Text>
               </Box>
               {mkBar(pct ?? 0, 300, barCells, ctxTone, `Context ${pct ?? 0}% used`, true)}
               <Box flexShrink={0}>

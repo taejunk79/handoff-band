@@ -4,12 +4,12 @@ See your context and rate limits at a glance, and hand off to a fresh session wi
 
 A Claude Code mod (desktop app and terminal) that adds a band above the prompt.
 
-- **Context bar** — shows how much of the context window the current conversation has filled ("Soon" at 50% or more, "Hand off" at 70% or more).
+- **Handoff bar** — shows how much of the context window the current conversation has filled ("Soon" at 50% or more, "Hand off" at 70% or more).
 - **Handoff & clear button** — asks Claude to write a handoff note, checks that the note is complete, runs `/clear`, and fills the new conversation's prompt with "Read the handoff note … and continue from there."
 - **Limit bars** — 5-hour and weekly limit usage for Claude, GPT (Codex CLI) and Gemini (agy CLI), with the time left until each resets.
 
 ```
-Context  ▇▇▇▇▇▇▇░░░░░░░░░░░░░░ 29%  287k / 1.0M  OK            [Handoff & clear]
+Handoff  ▇▇▇▇▇▇▇░░░░░░░░░░░░░░ 29%  287k / 1.0M  OK            [Handoff & clear]
 ────────────────────────────────────────────────────────────────────────────────
 Claude   5-hour ▇▇░░░ 21% 3h 36m   Weekly ▇▇▇░░ 44% 3d 17h
 GPT      5-hour ▇▇░░░ 33% 1h 05m   Weekly ░░░░░  5% 6d 19h
@@ -59,7 +59,7 @@ Handoff notes record the decisions and instructions from your conversation as th
 
 ## What the numbers mean
 
-- **Context %** — the current conversation's context usage, as reported by the app.
+- **Handoff %** — the current conversation's context usage, as reported by the app.
 - **Limits on the Claude row** — your subscription limits, as reported by the app.
 - **"Terminal today $… (N)" on the Claude row** — appears only if you used terminal Claude Code today (records whose `entrypoint` is `cli`). N is **processed tokens**: input, output, cache reads and cache writes added together. The amount is an **estimated API cost** from the price table in `scripts/cli_usage.py`, not your subscription bill. Models missing from the table are priced as opus.
 - **GPT row** — the most recent limit values Codex CLI wrote to its session logs. They do not update while you are not using Codex.
