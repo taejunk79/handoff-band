@@ -57,10 +57,26 @@ type UsageReading = {
   rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[]
   cost?: { usd: number }
 }
+// Where auto-compaction runs, in tokens: null when it is off or not yet read. The bar measures against this when it is
+// below the model's window, so "Soon" and "Hand off" come before the conversation is compacted, not after
+let compactAt: number | null = null
+async function readCompactAt($: EngineInterface) {
+  try {
+    // 'summary' estimates locally and sends no request
+    const b = (await $.session.usage({ breakdown: 'summary' })).context.breakdown
+    if (b === undefined) return
+    const at = b.isAutoCompactEnabled ? b.autoCompactThreshold : undefined
+    compactAt = typeof at === 'number' && at > 0 ? at : null
+  } catch {
+    // keep the last value read
+  }
+}
+
 const toCtx = (u: UsageReading): Ctx => ({
   percent: u.context.percent ?? null,
   tokens: u.context.tokens ?? null,
   window: u.context.window,
+  compactAt,
   limits: u.rateLimits.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt ?? null })),
   costUsd: u.cost?.usd ?? null,
 })
@@ -111,6 +127,7 @@ export const register: Register = on => {
     starting = false
     void refresh($)
     try {
+      await readCompactAt($)
       const u = await $.session.usage()
       await update($, ctx, () => toCtx(u))
     } catch {
@@ -130,6 +147,7 @@ export const register: Register = on => {
 
   // Redraw the bars when context use or subscription limits change after a reply
   on('session.measure', async ($, e, next) => {
+    await readCompactAt($) // the setting or the model may have changed since the last reading
     await update($, ctx, () => toCtx(e))
     return next(e)
   })
@@ -262,7 +280,13 @@ export const register: Register = on => {
       )
     }
 
-    const pct = c?.percent ?? null
+    // Measure against the auto-compaction point when it is below the model's window, otherwise against the window
+    const at = c?.compactAt ?? null
+    const base = c ? (at !== null && at < c.window ? at : c.window) : null
+    const pct =
+      c && c.tokens !== null && base !== null && base > 0
+        ? Math.min(100, Math.round((c.tokens / base) * 100))
+        : (c?.percent ?? null)
     const level = pct === null ? 'none' : pct >= URGENT ? 'urgent' : pct >= CAUTION ? 'caution' : 'ok'
     const ctxTone: Tone = pct === null ? 'normal' : toneOf(pct, CAUTION, URGENT)
     const alertColor = themeOf(ctxTone)
@@ -406,7 +430,7 @@ export const register: Register = on => {
             <Box alignItems="center" columnGap="md" flexShrink={0}>
               {c && c.tokens !== null ? (
                 <Text size="footnote" dimColor tabular>
-                  {fmtTokens(c.tokens)} / {fmtTokens(c.window)}
+                  {fmtTokens(c.tokens)} / {fmtTokens(base ?? c.window)}
                 </Text>
               ) : null}
               {verdict ? (

@@ -11,6 +11,8 @@ export type Ctx = {
   percent: number | null
   tokens: number | null
   window: number
+  // Token count at which auto-compaction runs; null when it is off or unknown
+  compactAt?: number | null
   limits: Limit[]
   costUsd: number | null
 }

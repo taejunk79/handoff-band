@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — 2026-12-11
+
+- The Handoff bar now measures against the auto-compaction point when that is below the model's window (for example 400k of a 1M window). Before, it measured against the model's window only, so the conversation could be compacted while the bar still said "OK".
+
 ## 0.3.0 — 2026-12-11 (first public release)
 
 Addresses the findings of a code review before release. All documentation and on-screen text are now in English, and the handoff note moved to `worklog/session-handoff.md`.

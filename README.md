@@ -4,7 +4,7 @@ See your context and rate limits at a glance, and hand off to a fresh session wi
 
 A Claude Code mod (desktop app and terminal) that adds a band above the prompt.
 
-- **Handoff bar** — shows how much of the context window the current conversation has filled ("Soon" at 50% or more, "Hand off" at 70% or more).
+- **Handoff bar** — shows how much of the context window the current conversation has filled ("Soon" at 50% or more, "Hand off" at 70% or more). When auto-compaction is set to run below the model's window (for example at 400k of a 1M window), the bar measures against that point instead, so the warnings come before the conversation is compacted.
 - **Handoff & clear button** — asks Claude to write a handoff note, checks that the note is complete, runs `/clear`, and fills the new conversation's prompt with "Read the handoff note … and continue from there."
 - **Limit bars** — 5-hour and weekly limit usage for Claude, GPT (Codex CLI) and Gemini (agy CLI), with the time left until each resets.
 
