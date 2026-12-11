@@ -8,13 +8,7 @@ A Claude Code mod (desktop app and terminal) that adds a band above the prompt.
 - **Handoff & clear button** — asks Claude to write a handoff note, checks that the note is complete, runs `/clear`, and fills the new conversation's prompt with "Read the handoff note … and continue from there."
 - **Limit bars** — 5-hour and weekly limit usage for Claude, GPT (Codex CLI) and Gemini (agy CLI), with the time left until each resets.
 
-```
-Handoff  ▇▇▇▇▇▇▇░░░░░░░░░░░░░░ 29%  287k / 1.0M  OK            [Handoff & clear]
-────────────────────────────────────────────────────────────────────────────────
-Claude   5-hour ▇▇░░░ 21% 3h 36m   Weekly ▇▇▇░░ 44% 3d 17h
-GPT      5-hour ▇▇░░░ 33% 1h 05m   Weekly ░░░░░  5% 6d 19h
-Gemini   5-hour ░░░░░  0%          Weekly ▇▇░░░ 29% 1d 23h
-```
+![The band in the Claude Code desktop app: a handoff bar at 34% with a Handoff & clear button, and 5-hour and weekly limit bars for Claude, GPT and Gemini](docs/band.png)
 
 **Install** in the Claude Code prompt:
 ```
