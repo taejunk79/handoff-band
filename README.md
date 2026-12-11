@@ -1,5 +1,7 @@
 # handoff-band
 
+See your context and rate limits at a glance, and hand off to a fresh session with one button.
+
 A Claude Code mod (desktop app and terminal) that adds a band above the prompt.
 
 - **Context bar** — shows how much of the context window the current conversation has filled ("Soon" at 50% or more, "Hand off" at 70% or more).
@@ -14,6 +16,13 @@ GPT      5-hour ▇▇░░░ 33% 1h 05m   Weekly ░░░░░  5% 6d 19h
 Gemini   5-hour ░░░░░  0%          Weekly ▇▇░░░ 29% 1d 23h
 ```
 
+**Install** in the Claude Code prompt:
+```
+/plugin marketplace add taejunk79/handoff-band
+/plugin install handoff-band@handoff-band
+```
+Restart Claude Code if the band does not appear. Needs Python 3.9 or later. More options under [Install](#install).
+
 ## Requirements
 
 | Item | Details |
@@ -27,12 +36,7 @@ Built and used on Windows 11. Paths in the code are written to work on macOS and
 
 ## Install
 
-In the Claude Code prompt:
-
-```
-/plugin marketplace add taejunk79/handoff-band
-/plugin install handoff-band@handoff-band
-```
+In the Claude Code prompt, run the two commands at the top of this page.
 
 Or in one line from a shell:
 
