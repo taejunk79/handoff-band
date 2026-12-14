@@ -56,7 +56,8 @@ Handoff notes record the decisions and instructions from your conversation as th
 - **Handoff %** — the current conversation's context usage, as reported by the app. Measured against the auto-compaction point when that is below the model's window.
 - **Limits on the Claude row** — your subscription limits, as reported by the app.
 - **"Terminal today $… (N)" on the Claude row** — appears only if you used terminal Claude Code today (records whose `entrypoint` is `cli`). N is **processed tokens**: input, output, cache reads and cache writes added together. The amount is an **estimated API cost** from the price table in `scripts/cli_usage.py`, not your subscription bill. Models missing from the table are priced as opus.
-- **GPT row** — the most recent limit values Codex CLI wrote to its session logs. They do not update while you are not using Codex.
+- **GPT row** — the most recent limit values Codex CLI wrote to its session logs. They do not update while you are not using Codex. If you run Codex from more than one home (`~/.codex`, `~/.codex_*`, `$CODEX_HOME`), the latest value from any of them is shown and today's tokens are added up. If those homes are signed in to different accounts, the row shows the account used last.
+- **"none" with a dashed bar** — the service has no such window (for example a plan with a weekly limit and no 5-hour limit): its latest reading gives the other window and leaves this one out. A plain "–" means the value could not be read.
 - **Gemini row** — read by running `agy --print /usage` once every 30 minutes.
 - A limit past its reset time is drawn as 0% instead of the old value. This is an estimate until a new value is read.
 - Usage is read again every 5 minutes and when a reply finishes (at most once a minute).
@@ -66,7 +67,7 @@ Handoff notes record the decisions and instructions from your conversation as th
 Reads only:
 
 - `~/.claude/projects/**/*.jsonl` — terminal Claude Code logs (files changed in the last two days, all projects)
-- `~/.codex/sessions/**/*.jsonl` — Codex session logs (tokens from the last two days, limits from the last 8 days)
+- `~/.codex/sessions/**/*.jsonl` — Codex session logs (tokens from the last two days, limits from the last 8 days). The same folder under `~/.codex_*` and `$CODEX_HOME` is read too; a session file copied into another home is counted once
 - `~/.gemini/tmp/*/chats/*.json` — Gemini CLI logs
 
 Writes:
@@ -102,7 +103,8 @@ claude plugin validate .
 
 - If the band is narrower than 52 cells in the desktop app (62 in the terminal), the button moves to the next row.
 - If the Codex or Gemini log format or the `agy /usage` output changes, that row may disappear (the rest of the band still shows).
-- Log folders in non-default locations (other than `~/.claude`, `~/.codex`, `~/.gemini`) are not supported.
+- Log folders in non-default locations (other than `~/.claude`, `~/.codex`, `~/.codex_*`, `$CODEX_HOME`, `~/.gemini`) are not supported.
+- The Claude row shows only the windows the app reports to plugins (5-hour, weekly, a gateway's spend limit). A separate per-model weekly limit is not reported, so it is not shown.
 
 ## License
 

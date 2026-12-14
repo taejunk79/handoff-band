@@ -72,18 +72,28 @@ async function readCompactAt($: EngineInterface) {
   }
 }
 
+const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly' }
+// Limits always drawn in the same order and position on each service row (keeps the columns aligned)
+const SLOT_KINDS = ['five_hour', 'seven_day']
+
+// Claude's limits as the engine reports them. When it reports one of the two fixed windows and not the other,
+// the account has no such window (a plan with a weekly limit only): mark it, so it is drawn as 'none' and not as unknown.
+// With neither reported (for example a gateway's spend limit only) nothing is known about them, and nothing is marked
+const claudeLimits = (rl: UsageReading['rateLimits']): Limit[] => {
+  const got: Limit[] = rl.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt ?? null }))
+  if (!got.some(l => SLOT_KINDS.includes(l.kind))) return got
+  const missing = SLOT_KINDS.filter(kind => !got.some(l => l.kind === kind))
+  return [...got, ...missing.map(kind => ({ kind, percentUsed: 0, resetsAt: null, none: true }))]
+}
+
 const toCtx = (u: UsageReading): Ctx => ({
   percent: u.context.percent ?? null,
   tokens: u.context.tokens ?? null,
   window: u.context.window,
   compactAt,
-  limits: u.rateLimits.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt ?? null })),
+  limits: claudeLimits(u.rateLimits),
   costUsd: u.cost?.usd ?? null,
 })
-
-const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Weekly' }
-// Limits always drawn in the same order and position on each service row (keeps the columns aligned)
-const SLOT_KINDS = ['five_hour', 'seven_day']
 
 let refreshing = false
 let lastRefresh = 0
@@ -280,6 +290,25 @@ export const register: Register = on => {
       )
     }
 
+    // A window the service does not have: a dashed empty bar of the same size (dim dots in the terminal)
+    const mkNoBar = (px: number, cells: number, alt: string) =>
+      Svg !== undefined ? (
+        <Svg
+          source={
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="10" viewBox="0 0 ${px} 10">` +
+            `<rect x="0.5" y="2.5" width="${px - 1}" height="5" rx="2.5" fill="none" stroke="#888" stroke-opacity="0.55" stroke-dasharray="3 3"/>` +
+            '</svg>'
+          }
+          alt={alt}
+          width={px}
+          height={10}
+        />
+      ) : (
+        <Box width={cells} height={1}>
+          <Text dimColor>{'·'.repeat(cells)}</Text>
+        </Box>
+      )
+
     // Measure against the auto-compaction point when it is below the model's window, otherwise against the window
     const at = c?.compactAt ?? null
     const base = c ? (at !== null && at < c.window ? at : c.window) : null
@@ -334,7 +363,7 @@ export const register: Register = on => {
     const hasSpend = (x: Spend | null | undefined): boolean => x !== null && x !== undefined && x.tokens > 0
 
     // One service row: [name] [5-hour bar % time left · Weekly bar % time left · extra]. No row when there is nothing to show
-    // 5-hour and Weekly keep fixed positions on every row: a missing value keeps its slot ('–'), and the % and time-left cells have fixed widths
+    // 5-hour and Weekly keep fixed positions on every row: a value not read keeps its slot ('–'), a window the service does not have is drawn as a dashed empty bar and 'none', and the % and time-left cells have fixed widths
     // A limit past its reset time is drawn as 0% instead of the old value. When space runs out, a whole group wraps to the next line (leaving the name column blank)
     const serviceRow = (label: string, all: Limit[], tail: string) => {
       if (all.length === 0 && tail === '') return null
@@ -352,12 +381,17 @@ export const register: Register = on => {
           </Box>
           <Box alignItems="center" columnGap="md" rowGap="xs" flexGrow={1} flexWrap="wrap">
             {slots.map(({ kind, l }) => {
+              const absent = l !== null && l.none === true
               const expired = l !== null && l.resetsAt !== null && Date.parse(l.resetsAt) <= now
-              const used = l === null ? null : expired ? 0 : l.percentUsed
+              const used = l === null || absent ? null : expired ? 0 : l.percentUsed
               const t = toneOf(used ?? 0, 60, 85)
               const name = LIMIT_NAMES[kind] ?? kind
-              const rest = l === null || expired ? '' : left(l.resetsAt)
-              const alt = used === null ? `${label} ${name} limit unknown` : `${label} ${name} limit ${used}% used`
+              const rest = l === null || absent || expired ? '' : left(l.resetsAt)
+              const alt = absent
+                ? `${label} has no ${name} limit`
+                : used === null
+                  ? `${label} ${name} limit unknown`
+                  : `${label} ${name} limit ${used}% used`
               return (
                 <Box key={kind} alignItems="center" columnGap="sm" flexShrink={0}>
                   <Box minWidth={6} flexShrink={0}>
@@ -365,10 +399,10 @@ export const register: Register = on => {
                       {name}
                     </Text>
                   </Box>
-                  {mkBar(used ?? 0, 100, 10, t, alt)}
+                  {absent ? mkNoBar(100, 10, alt) : mkBar(used ?? 0, 100, 10, t, alt)}
                   <Box minWidth={4} flexShrink={0} justifyContent="flex-end">
                     <Text size="footnote" weight="semibold" tabular color={themeOf(t)} dimColor={used === null}>
-                      {used === null ? '–' : `${Math.round(used)}%`}
+                      {absent ? 'none' : used === null ? '–' : `${Math.round(used)}%`}
                     </Text>
                   </Box>
                   <Box minWidth={7} flexShrink={0}>

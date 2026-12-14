@@ -1,6 +1,6 @@
 """Tokens used today (local date) and 5-hour and weekly limits for terminal Claude Code, Codex CLI and agy (Gemini). Prints one line of JSON.
 
-Read-only: ~/.claude/projects/**/*.jsonl, ~/.codex/sessions/**/*.jsonl, ~/.gemini/tmp/*/chats/*.json,
+Read-only: ~/.claude/projects/**/*.jsonl, ~/.codex/sessions/**/*.jsonl (also under ~/.codex_* and $CODEX_HOME), ~/.gemini/tmp/*/chats/*.json,
 plus `agy --print /usage` once every 30 minutes if agy is installed. A broken log line is skipped on its own.
 """
 import datetime as dt
@@ -122,20 +122,40 @@ def to_epoch(ts):
         return None
 
 
+SLOT_KINDS = ("five_hour", "seven_day")
+
+
+def no_limit(kind):
+    """A window the service is known not to have (for example a plan with a weekly limit only). The band draws it as 'none'."""
+    return {"kind": kind, "none": True, "percentUsed": 0, "resetsAt": None}
+
+
+def used_percent(w):
+    """used_percent of one Codex window as a finite number, or None if the window is missing or broken."""
+    if not isinstance(w, dict):
+        return None
+    try:
+        used = float(w.get("used_percent"))
+    except (TypeError, ValueError):
+        return None
+    return used if math.isfinite(used) else None
+
+
 def codex_limits(rate_limits, event_ts):
-    """Convert rate_limits from a Codex token_count event to the band's format. Drops values past their reset time."""
+    """Convert rate_limits from a Codex token_count event to the band's format.
+    A window past its reset time keeps that time (the band draws it as 0%); if no window is still live, nothing is returned.
+    A window the event leaves out (null or no key) while every other one reads cleanly is returned as no_limit()."""
     out = []
     if not isinstance(rate_limits, dict):
         return out
+    live = unknown = False
     for slot, default_kind in (("primary", "five_hour"), ("secondary", "seven_day")):
         w = rate_limits.get(slot)
-        if not isinstance(w, dict):
-            continue
-        try:
-            used = float(w.get("used_percent"))
-        except (TypeError, ValueError):
-            continue
-        if not math.isfinite(used):
+        if w is None:
+            continue  # the service reports no such window
+        used = used_percent(w)
+        if used is None:
+            unknown = True  # present but unreadable: not the same as absent
             continue
         minutes = w.get("window_minutes")
         kind = default_kind
@@ -149,33 +169,77 @@ def codex_limits(rate_limits, event_ts):
                 reset = event_ts + float(w.get("resets_in_seconds"))
             except (TypeError, ValueError):
                 reset = None
-        if reset is not None and reset <= time.time():
-            continue
         if reset is None and kind == "seven_day" and event_ts is not None and event_ts < SINCE:
+            unknown = True
             continue  # do not use old values with an unknown reset time
+        if reset is None or reset > time.time():
+            live = True
         iso = dt.datetime.fromtimestamp(reset, dt.timezone.utc).isoformat() if reset else None
         out.append({"kind": kind, "percentUsed": round(max(0.0, min(100.0, used)), 1), "resetsAt": iso})
+    if not live:
+        return []  # every window has reset since this event: nothing current to show
+    if not unknown:
+        have = {l["kind"] for l in out}
+        out += [no_limit(k) for k in SLOT_KINDS if k not in have]
     return out
 
 
 def usable(rl):
-    """Is this a general limit to show (limit_id codex or missing) with a value for at least one of 5-hour and weekly?
-    Keeps an empty event (for example limit_id premium with null primary and secondary) from wiping the bars when it arrives last."""
+    """Is this a general limit to show (limit_id codex or missing) with a readable value for at least one of 5-hour and weekly?
+    Keeps an empty or broken event (for example limit_id premium with null primary and secondary) from wiping the bars when it arrives last."""
     if not isinstance(rl, dict) or rl.get("limit_id") not in (None, "codex"):
         return False
-    return any(isinstance(rl.get(s), dict) and rl[s].get("used_percent") is not None for s in ("primary", "secondary"))
+    return any(used_percent(rl.get(s)) is not None for s in ("primary", "secondary"))
+
+
+def codex_homes():
+    """Every Codex home of this user: ~/.codex, $CODEX_HOME if set, and sibling folders named ~/.codex_*.
+    One account can write its session logs under several homes (for example a second home with a lighter config)."""
+    cands = [os.path.join(HOME, ".codex")]
+    env = os.environ.get("CODEX_HOME")
+    if env:
+        cands.append(os.path.expanduser(env))
+    cands += sorted(glob.glob(os.path.join(HOME, ".codex_*")))
+    seen, out = set(), []
+    for c in cands:
+        try:
+            key = os.path.normcase(os.path.realpath(c))
+            if key in seen or not os.path.isdir(c):
+                continue
+        except OSError:
+            continue
+        seen.add(key)
+        out.append(c)
+    return out
+
+
+def codex_rollouts(homes):
+    """Session logs of every home, each session once: a copy in a backup home or a shared sessions folder is skipped
+    (same real path, or same file name: the name carries the session id). The first home listed wins."""
+    seen, out = set(), []
+    for base in homes:
+        for f in sorted(glob.glob(os.path.join(base, "sessions", "**", "*.jsonl"), recursive=True)):
+            keys = {os.path.basename(f).lower()}
+            try:
+                keys.add(os.path.normcase(os.path.realpath(f)))
+            except OSError:
+                pass
+            if keys & seen:
+                continue
+            seen |= keys
+            out.append(f)
+    return out
 
 
 def codex():
-    base = os.path.join(HOME, ".codex")
-    if not os.path.isdir(base):
+    homes = codex_homes()
+    if not homes:
         return None
     tokens = 0
     latest_ts, latest_limits = -1.0, None
-    rollouts = glob.glob(os.path.join(base, "sessions", "**", "*.jsonl"), recursive=True)
-    for mtime, f in recent(rollouts, LIMIT_SINCE):
-        if mtime < SINCE and latest_limits is not None:
-            break  # today's tokens are only in files from the last two days, and the limits are already found
+    for mtime, f in recent(codex_rollouts(homes), LIMIT_SINCE):
+        if mtime < SINCE and latest_limits is not None and mtime < latest_ts:
+            break  # too old for today's tokens, and no event in it can be later than the limits already found
         prev_total = None
         for line in lines(f):
             if "token_count" not in line:
@@ -222,7 +286,7 @@ def cache_dir():
 
 def parse_gemini_usage(text):
     """From agy '/usage' output (tab-separated lines: group, '… Limit Remaining', % left, reset time), return the Gemini group as [kind, % used, reset ISO]."""
-    rows = []
+    rows, listed = [], set()
     for line in text.splitlines():
         parts = [x.strip() for x in line.split("\t")]
         if len(parts) < 3 or parts[0].lower() != "gemini models":
@@ -230,6 +294,7 @@ def parse_gemini_usage(text):
         m = re.match(r"(five hour|weekly) limit remaining$", parts[1].lower())
         if not m:
             continue
+        listed.add(GEMINI_KINDS[m.group(1)])
         try:
             remaining = float(parts[2].rstrip("%"))
         except ValueError:
@@ -237,6 +302,8 @@ def parse_gemini_usage(text):
         if not math.isfinite(remaining):
             continue
         rows.append([GEMINI_KINDS[m.group(1)], round(max(0.0, min(100.0, 100.0 - remaining)), 1), parts[3] if len(parts) > 3 else None])
+    if rows:  # a window with no line at all, next to one that read cleanly, is a window the plan does not have
+        rows += [[k, "none", None] for k in SLOT_KINDS if k not in listed]
     return rows
 
 
@@ -287,6 +354,9 @@ def gemini_limits():
     out = []
     for row in rows:
         try:
+            if row[1] == "none" and row[0] in SLOT_KINDS:
+                out.append(no_limit(row[0]))
+                continue
             kind, used, iso = row[0], float(row[1]), row[2]
         except (IndexError, KeyError, TypeError, ValueError):
             continue

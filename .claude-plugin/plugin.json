@@ -1,6 +1,6 @@
 {
   "name": "handoff-band",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Adds a band above the prompt: a handoff bar, a Handoff & clear button, and 5-hour and weekly limit bars for Claude, Codex and Gemini.",
   "author": {
     "name": "Unwritten"

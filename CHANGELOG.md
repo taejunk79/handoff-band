@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-12-14
+
+- **GPT row**: Codex session logs are now read from every home (`~/.codex`, `~/.codex_*`, `$CODEX_HOME`), not `~/.codex` only. Before, limits used from a second home did not show. A session file copied into another home is counted once.
+- **No 5-hour limit**: a window the service does not have (a plan with a weekly limit only) is drawn as a dashed bar and "none" on the Claude, GPT and Gemini rows. A value that could not be read still shows "–".
+- A Codex event with an unreadable percentage no longer replaces an earlier good one, and an old log copied today no longer hides later limits in an older file.
+- A Codex window past its reset time is passed on with that time (the band draws it as 0%) while another window is still live.
+
 ## 0.3.1 — 2026-12-11
 
 - The Handoff bar now measures against the auto-compaction point when that is below the model's window (for example 400k of a 1M window). Before, it measured against the model's window only, so the conversation could be compacted while the bar still said "OK".

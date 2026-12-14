@@ -1,4 +1,5 @@
-export type Limit = { kind: string; percentUsed: number; resetsAt: string | null }
+// none: the service is known not to have this window (for example a plan with a weekly limit only)
+export type Limit = { kind: string; percentUsed: number; resetsAt: string | null; none?: boolean }
 export type Spend = { tokens: number; cost: number | null; limits?: Limit[] }
 export type CliUsage = {
   claude: Spend | null
